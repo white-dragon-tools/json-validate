@@ -1,6 +1,6 @@
 {
-  "name": "json-validate",
-  "version": "1.0.0",
+  "name": "@white-dragon-tools/json-validate",
+  "version": "0.1.0",
   "description": "MCP server to validate JSON against JSON Schema and repair malformed/invalid JSON",
   "type": "module",
   "main": "dist/index.js",
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepack": "npm run build",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "test": "vitest run",

@@ -1,12 +1,14 @@
 # json-validate
 
-MCP server for validating JSON against JSON Schema and repairing malformed/invalid JSON.
+MCP server for validating JSON against JSON Schema with project-specific configuration.
 
 ## Features
 
-- **validate_json**: Validate a JSON instance against a JSON Schema (draft-07 supported)
-- **explain_validation**: Get human-readable explanations and fix suggestions for validation errors
-- **repair_json**: Attempt to repair invalid JSON to match a schema (conservative approach)
+- **validate**: Validate a JSON file against its schema
+- **validate_batch**: Batch validate all JSON files in a directory
+- **fix**: Validate and return errors with current content for fixing
+- **describe**: View schema definition details, including field descriptions, types, and enums
+- **list_schemas**: List all supported schema types and their directories
 
 ## Installation
 
@@ -20,166 +22,70 @@ npm run build
 ### STDIO Transport (Default)
 
 ```bash
-npm start
-# or
 node dist/index.js
 ```
 
 ### HTTP Transport
 
 ```bash
-npm start -- --transport http --port 3000
-# or
-TRANSPORT=http PORT=3000 node dist/index.js
+node dist/index.js --transport http --port 3000
 ```
 
-### Claude Desktop Configuration
+## Configuration
 
-Add to your Claude Desktop config (`~/.config/claude/claude_desktop_config.json`):
+The server reads configuration from environment variables:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `PROJECT_ROOT` | Project root directory | Current working directory |
+| `SCHEMA_FILE` | Main schema file path | `configs/schema/schema.json` |
+| `VSCODE_SCHEMA_FILE` | VSCode schema mappings file | `configs/schema/vscode-json-schemas.json` |
+| `DATAS_DIR` | Data directory | `configs/datas` |
+
+### MCP Configuration
+
+Add to your project's `.mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "json-validate": {
       "command": "node",
-      "args": ["/path/to/json-validate/dist/index.js"]
+      "args": ["/path/to/json-validate/dist/index.js"],
+      "env": {
+        "SCHEMA_FILE": "configs/schema/schema.json",
+        "VSCODE_SCHEMA_FILE": "configs/schema/vscode-json-schemas.json"
+      }
     }
   }
 }
 ```
 
-## Tools
+### VSCode Schema Mappings
 
-### validate_json
+The server automatically parses mappings from `vscode-json-schemas.json`:
 
-Validate a JSON instance against a JSON Schema.
-
-**Input:**
 ```json
 {
-  "schema": {
-    "type": "object",
-    "properties": {
-      "name": { "type": "string" },
-      "age": { "type": "integer", "minimum": 0 }
-    },
-    "required": ["name"]
-  },
-  "instance": {
-    "name": "John",
-    "age": 30
-  }
-}
-```
-
-**Output (Success):**
-```json
-{
-  "ok": true,
-  "data": {
-    "valid": true,
-    "errors": []
-  },
-  "meta": {
-    "source": "json-validate",
-    "retrieved_at": "2024-01-15T10:30:00.000Z",
-    "pagination": { "next_cursor": null },
-    "warnings": []
-  }
-}
-```
-
-**Output (Validation Errors):**
-```json
-{
-  "ok": true,
-  "data": {
-    "valid": false,
-    "errors": [
-      {
-        "path": "/age",
-        "keyword": "minimum",
-        "message": "must be >= 0",
-        "params": { "limit": 0 },
-        "schemaPath": "#/properties/age/minimum"
-      }
-    ]
-  },
-  "meta": {
-    "source": "json-validate",
-    "retrieved_at": "2024-01-15T10:30:00.000Z",
-    "pagination": { "next_cursor": null },
-    "warnings": []
-  }
-}
-```
-
-### explain_validation
-
-Get human-readable explanations for validation errors.
-
-**Input:**
-```json
-{
-  "errors": [
+  "json.schemas": [
     {
-      "path": "",
-      "keyword": "required",
-      "message": "must have required property 'name'",
-      "params": { "missingProperty": "name" },
-      "schemaPath": "#/required"
+      "fileMatch": ["datas/buff/**/*.json"],
+      "url": "./configs/schema/definitions/i-buff-data.schema.json"
     }
   ]
 }
 ```
 
-**Output:**
-```json
-{
-  "ok": true,
-  "data": {
-    "explanations": [
-      {
-        "path": "",
-        "error": "must have required property 'name'",
-        "explanation": "The required property \"name\" is missing at root.",
-        "suggestion": "Add the missing property \"name\" with an appropriate value."
-      }
-    ]
-  },
-  "meta": {
-    "source": "json-validate",
-    "retrieved_at": "2024-01-15T10:30:00.000Z",
-    "pagination": { "next_cursor": null },
-    "warnings": []
-  }
-}
-```
+## Tools
 
-### repair_json
+### validate
 
-Attempt to repair invalid JSON to match a schema.
-
-**Features:**
-- Parse malformed JSON (trailing commas, single quotes, unquoted keys)
-- Apply schema defaults
-- Remove additional properties when `additionalProperties: false`
-- Coerce types when safe (e.g., `"123"` to `123` for number schema)
-- Conservative: never invents unknown fields unless schema requires defaults
+Validate a single JSON file.
 
 **Input:**
 ```json
 {
-  "schema": {
-    "type": "object",
-    "properties": {
-      "name": { "type": "string" },
-      "age": { "type": "integer" },
-      "active": { "type": "boolean", "default": true }
-    },
-    "additionalProperties": false
-  },
-  "instance_or_text": "{'name': 'John', 'age': '30', 'extra': 'field',}"
+  "path": "buff/burning.json"
 }
 ```
 
@@ -187,123 +93,136 @@ Attempt to repair invalid JSON to match a schema.
 ```json
 {
   "ok": true,
-  "data": {
-    "repaired": {
-      "name": "John",
-      "age": 30,
-      "active": true
-    },
-    "changes": [
-      {
-        "path": "/extra",
-        "action": "removed",
-        "from": "field",
-        "reason": "Property not allowed by schema (additionalProperties: false)"
-      },
-      {
-        "path": "/age",
-        "action": "coerced",
-        "from": "30",
-        "to": 30,
-        "reason": "Coerced string to integer"
-      },
-      {
-        "path": "/active",
-        "action": "defaulted",
-        "to": true,
-        "reason": "Applied schema default value"
-      }
-    ],
-    "parseErrors": [
-      "Standard JSON parse failed, attempting repairs...",
-      "JSON repaired successfully with syntax fixes"
-    ]
-  },
-  "meta": {
-    "source": "json-validate",
-    "retrieved_at": "2024-01-15T10:30:00.000Z",
-    "pagination": { "next_cursor": null },
-    "warnings": []
-  }
+  "path": "/project/configs/datas/buff/burning.json",
+  "schema": "IBuffDataDataFile",
+  "valid": true,
+  "errors": []
 }
 ```
 
-## CLI Options
+### validate_batch
 
-```
-Usage: json-validate [options]
+Batch validate all JSON files in a directory.
 
-Options:
-  -t, --transport <type>  Transport type: 'stdio' or 'http' (default: stdio)
-  -p, --port <number>     HTTP server port (default: 3000)
-  -H, --host <address>    HTTP server host (default: 127.0.0.1)
-  -l, --log-level <level> Log level: 'debug', 'info', 'warn', 'error' (default: info)
-  -h, --help              Show this help message
+**Input:**
+```json
+{
+  "directory": "buff"
+}
 ```
 
-## Environment Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `TRANSPORT` | Transport type: `stdio` or `http` | `stdio` |
-| `PORT` | HTTP server port | `3000` |
-| `HOST` | HTTP server host | `127.0.0.1` |
-| `LOG_LEVEL` | Log level: `debug`, `info`, `warn`, `error` | `info` |
-
-## Development
-
-```bash
-# Install dependencies
-npm install
-
-# Run in development mode
-npm run dev
-
-# Run tests
-npm test
-
-# Run tests in watch mode
-npm run test:watch
-
-# Type check
-npm run typecheck
-
-# Build
-npm run build
-```
-
-## Response Envelope
-
-All tools return responses in a standard envelope format:
-
-**Success:**
+**Output:**
 ```json
 {
   "ok": true,
-  "data": { ... },
-  "meta": {
-    "source": "json-validate",
-    "retrieved_at": "ISO-8601 timestamp",
-    "pagination": { "next_cursor": null },
-    "warnings": []
+  "directory": "/project/configs/datas/buff",
+  "summary": { "total": 10, "passed": 8, "failed": 2 },
+  "results": [
+    { "file": "invalid.json", "valid": false, "errors": [...] }
+  ]
+}
+```
+
+### fix
+
+Validate and return errors with current content for fixing.
+
+**Input:**
+```json
+{
+  "path": "buff/burning.json"
+}
+```
+
+**Output:**
+```json
+{
+  "ok": true,
+  "path": "/project/configs/datas/buff/burning.json",
+  "schema": "IBuffDataDataFile",
+  "valid": false,
+  "errors": [...],
+  "currentContent": { ... },
+  "suggestion": "Review errors and fix the JSON content accordingly"
+}
+```
+
+### describe
+
+View schema definition details.
+
+**Input (view all properties):**
+```json
+{
+  "definition": "buff"
+}
+```
+
+**Output:**
+```json
+{
+  "ok": true,
+  "definition": "IBuffDataDataFile",
+  "description": "Buff data configuration",
+  "properties": {
+    "id": { "type": "string", "description": "Unique identifier", "required": true },
+    "duration": { "type": "number", "description": "Duration in seconds", "required": false }
+  },
+  "required": ["id"]
+}
+```
+
+**Input (view specific property):**
+```json
+{
+  "definition": "buff",
+  "property": "duration"
+}
+```
+
+**Output:**
+```json
+{
+  "ok": true,
+  "definition": "IBuffDataDataFile",
+  "property": "duration",
+  "schema": {
+    "type": "number",
+    "description": "Buff duration in seconds, 0 or negative means permanent"
   }
 }
 ```
 
-**Error:**
+### list_schemas
+
+List all supported schema types.
+
+**Input:**
+```json
+{}
+```
+
+**Output:**
 ```json
 {
-  "ok": false,
-  "error": {
-    "code": "INVALID_INPUT | PARSE_ERROR | INTERNAL_ERROR",
-    "message": "Human readable message",
-    "details": { ... }
-  },
-  "meta": {
-    "retrieved_at": "ISO-8601 timestamp"
-  }
+  "ok": true,
+  "projectRoot": "/project",
+  "schemaFile": "configs/schema/schema.json",
+  "datasDir": "configs/datas",
+  "mappings": [
+    { "pattern": "buff/", "definition": "IBuffDataDataFile" },
+    { "pattern": "skill/", "definition": "SkillDataConfigDataFile" }
+  ]
 }
 ```
+
+## Path Formats
+
+The server supports multiple path formats:
+
+- Relative: `buff/burning.json` → `{PROJECT_ROOT}/configs/datas/buff/burning.json`
+- Full relative: `configs/datas/buff/burning.json` → `{PROJECT_ROOT}/configs/datas/buff/burning.json`
+- Absolute: `/path/to/file.json` → `/path/to/file.json`
 
 ## License
 

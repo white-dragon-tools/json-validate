@@ -1,0 +1,25 @@
+{
+  "projectRoot": "D:/projects/save-nezuko/dev-bevy",
+  "schemaFile": "configs/schema/schema.json",
+  "datasDir": "configs/datas",
+  "mappings": [
+    { "pattern": "buff/", "definition": "IBuffDataDataFile" },
+    { "pattern": "character/", "definition": "ICharacterDataDataFile" },
+    { "pattern": "projectile/", "definition": "IProjectileDataDataFile" },
+    { "pattern": "skill/", "definition": "SkillDataConfigDataFile" },
+    { "pattern": "explosiondata/", "definition": "ExplosionDataDataFile" },
+    { "pattern": "drop/", "definition": "IDropDataDataFile" },
+    { "pattern": "i-building-data/", "definition": "IBuildingDataDataFile" },
+    { "pattern": "i-resource-data/", "definition": "IResourceDataDataFile" },
+    { "pattern": "i-telegraphing-data/", "definition": "ITelegraphingDataDataFile" },
+    { "pattern": "visual-data/", "definition": "VisualDataDataFile" },
+    { "pattern": "stat-data/", "definition": "StatDataDataFile" },
+    { "pattern": "role/", "definition": "RoleConfigDataFile" },
+    { "pattern": "roll-skill/", "definition": "RollSkillConfigDataFile" },
+    { "pattern": "trait/", "definition": "TraitConfigDataFile" },
+    { "pattern": "weapon/", "definition": "WeaponConfigDataFile" },
+    { "pattern": "forge/", "definition": "ForgeConfigDataFile" },
+    { "pattern": "lottery/", "definition": "LotteryPoolConfigDataFile" },
+    { "pattern": "skill-hufan/", "definition": "SkillConfigDataFile" }
+  ]
+}
