@@ -19,6 +19,9 @@ function parseVscodeSchemas(vscodeSchemaPath) {
         const jsonMatch = schema.fileMatch.find(m => m.includes('datas/') && m.endsWith('.json'));
         if (!jsonMatch)
             continue;
+        // 跳过使用内联 schema 而非 url 的条目
+        if (!schema.url)
+            continue;
         // 从 url 提取 definition 名称: ./configs/schema/definitions/i-buff-data.schema.json -> IBuffDataDataFile
         const match = schema.url.match(/definitions\/(.+)\.schema\.json$/);
         if (!match)
